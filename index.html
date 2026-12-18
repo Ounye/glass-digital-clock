@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass Morphism Digital Clock</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    color: #fff;
+    background: linear-gradient(135deg, #1e1b4b, #4c1d95 50%, #0e7490);
+    overflow: hidden;
+  }
+
+  /* Colourful blurry circles behind the glass so the frosted effect shows */
+  .blob { position: fixed; border-radius: 50%; filter: blur(10px); z-index: 0; }
+  .blob.one   { width: 280px; height: 280px; background: #ec4899; top: 8%;  left: 10%; }
+  .blob.two   { width: 220px; height: 220px; background: #22d3ee; bottom: 10%; right: 12%; }
+  .blob.three { width: 160px; height: 160px; background: #facc15; bottom: 22%; left: 28%; }
+
+  .glass {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    padding: 32px 24px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.15);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 28px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Analog clock */
+  .analog {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.15);
+  }
+  .tick {
+    position: absolute;
+    top: 0; left: 50%;
+    width: 2px; height: 100%;
+    margin-left: -1px;
+  }
+  .tick::before {
+    content: "";
+    position: absolute;
+    top: 6px; left: 0;
+    width: 100%; height: 10px;
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 2px;
+  }
+  .hand {
+    position: absolute;
+    bottom: 50%; left: 50%;
+    transform-origin: bottom center;
+    border-radius: 4px;
+    transform: translateX(-50%) rotate(0deg);
+  }
+  .hour   { width: 6px; height: 55px; background: #fff; }
+  .minute { width: 4px; height: 80px; background: #e0f2fe; }
+  .second { width: 2px; height: 90px; background: #f472b6; }
+  .center-dot {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 14px; height: 14px;
+    margin: -7px 0 0 -7px;
+    background: #f472b6;
+    border: 2px solid #fff;
+    border-radius: 50%;
+  }
+
+  /* Digital clock */
+  .digital { font-size: 3rem; font-weight: 600; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+  .ampm { font-size: 1.1rem; margin-left: 6px; opacity: 0.85; }
+  .date { margin: 8px 0 22px; font-size: 1rem; opacity: 0.85; }
+
+  button {
+    padding: 10px 24px;
+    font-size: 1rem;
+    color: #fff;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 999px;
+    transition: background 0.2s, transform 0.2s;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.35); transform: translateY(-2px); }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  @media (max-width: 420px) {
+    .glass { padding: 24px 16px; }
+    .analog { width: 180px; height: 180px; }
+    .hour   { height: 45px; }
+    .minute { height: 65px; }
+    .second { height: 74px; }
+    .digital { font-size: 2.3rem; }
+  }
+</style>
+</head>
+<body>
+  <div class="blob one"></div>
+  <div class="blob two"></div>
+  <div class="blob three"></div>
+
+  <main class="glass">
+    <div class="analog" id="analog" aria-hidden="true">
+      <div class="hand hour" id="hourHand"></div>
+      <div class="hand minute" id="minuteHand"></div>
+      <div class="hand second" id="secondHand"></div>
+      <div class="center-dot"></div>
+    </div>
+
+    <div class="digital" role="timer" aria-live="off">
+      <span id="time">00:00:00</span><span class="ampm" id="ampm"></span>
+    </div>
+    <div class="date" id="date"></div>
+
+    <button id="toggle" type="button">Switch to 24h</button>
+  </main>
+
+<script>
+  var is24h = false;
+
+  // Remember the user's choice (safe if storage is blocked)
+  try { is24h = localStorage.getItem("clock24h") === "true"; } catch (e) {}
+
+  var timeEl = document.getElementById("time");
+  var ampmEl = document.getElementById("ampm");
+  var dateEl = document.getElementById("date");
+  var toggleBtn = document.getElementById("toggle");
+  var hourHand = document.getElementById("hourHand");
+  var minuteHand = document.getElementById("minuteHand");
+  var secondHand = document.getElementById("secondHand");
+
+  // Build the 12 tick marks around the analog face
+  var analog = document.getElementById("analog");
+  for (var i = 0; i < 12; i++) {
+    var tick = document.createElement("div");
+    tick.className = "tick";
+    tick.style.transform = "rotate(" + (i * 30) + "deg)";
+    analog.appendChild(tick);
+  }
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function updateClock() {
+    var now = new Date();
+    var h = now.getHours();
+    var m = now.getMinutes();
+    var s = now.getSeconds();
+
+    // Digital display
+    var shownHour = h;
+    var suffix = "";
+    if (!is24h) {
+      suffix = h >= 12 ? "PM" : "AM";
+      shownHour = h % 12 || 12;
+    }
+    timeEl.textContent = pad(shownHour) + ":" + pad(m) + ":" + pad(s);
+    ampmEl.textContent = suffix;
+    dateEl.textContent = now.toLocaleDateString(undefined, {
+      weekday: "long", year: "numeric", month: "long", day: "numeric"
+    });
+    toggleBtn.textContent = is24h ? "Switch to 12h" : "Switch to 24h";
+
+    // Analog hands
+    var secDeg = s * 6;
+    var minDeg = m * 6 + s * 0.1;
+    var hourDeg = (h % 12) * 30 + m * 0.5;
+    secondHand.style.transform = "translateX(-50%) rotate(" + secDeg + "deg)";
+    minuteHand.style.transform = "translateX(-50%) rotate(" + minDeg + "deg)";
+    hourHand.style.transform = "translateX(-50%) rotate(" + hourDeg + "deg)";
+  }
+
+  toggleBtn.addEventListener("click", function () {
+    is24h = !is24h;
+    try { localStorage.setItem("clock24h", is24h); } catch (e) {}
+    updateClock();
+  });
+
+  updateClock();
+  setInterval(updateClock, 1000);
+</script>
+</body>
+</html>
