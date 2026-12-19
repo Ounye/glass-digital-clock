@@ -3,7 +3,7 @@
 A modern clock with a frosted glass look, built with HTML, CSS and JavaScript.
 
  Live Demo
-https://ounye.github.io/glass-digital-clock/
+https://glass-digital-clock.vercel.app/
 
  Features
 - Frosted glass card using CSS backdrop-filter
